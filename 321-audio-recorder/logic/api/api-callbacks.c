@@ -505,6 +505,49 @@ static void cmd_generate_tone(const command_t *command)
     }
 }
 
+static void cmd_wdt_enable(const command_t *command)
+{
+    uint32_t timeout_ms;
+
+    if (command->argc != 1 || !parse_u32(command->argv[0], &timeout_ms))
+    {
+        printf("error: usage wdt_enable <timeout_ms>\n");
+        return;
+    }
+
+    if (!platform_watchdog_enable(timeout_ms))
+    {
+        printf("error: timeout_ms must be 1..8388\n");
+        return;
+    }
+
+    printf("wdt: enabled, timeout %u ms\n", (unsigned)timeout_ms);
+}
+
+static void cmd_hang(const command_t *command)
+{
+    (void)command;
+    printf("hang: superloop stopped\n");
+
+    while (1)
+    {
+    }
+}
+
+static void cmd_reset_reason(const command_t *command)
+{
+    (void)command;
+    uint32_t restarts = 0;
+    if (platform_watchdog_caused_reset(&restarts))
+    {
+        printf("reset: watchdog, restarts %u\n", (unsigned)restarts);
+    }
+    else
+    {
+        printf("reset: other, restarts %u\n", (unsigned)restarts);
+    }
+}
+
 const api_command_t api_commands[] = {
     { "info", "device passport", cmd_info },
     { "uptime", "time since reset", cmd_uptime },
@@ -528,7 +571,10 @@ const api_command_t api_commands[] = {
     { "dma_cap", "capture block by DMA: dma_cap <N>", cmd_dma_cap },
     { "stream_start", "start stream: stream_start [8|16]", cmd_stream_start },
     { "stream_stop", "stop stream", cmd_stream_stop },
-    { "generate_tone", "generate PWM tone on GP20: generate_tone <Hz>", cmd_generate_tone }
+    { "generate_tone", "generate PWM tone on GP20: generate_tone <Hz>", cmd_generate_tone },
+    { "wdt_enable", "enable watchdog: wdt_enable <timeout_ms>", cmd_wdt_enable },
+    { "hang", "hang superloop for watchdog test", cmd_hang },
+    { "reset_reason", "last reset reason and watchdog restart count", cmd_reset_reason }
 };
 
 const uint32_t api_command_count = sizeof(api_commands) / sizeof(api_commands[0]);
