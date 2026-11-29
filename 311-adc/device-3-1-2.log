@@ -3,28 +3,48 @@
 устройство: 2e8a:000a
 серийный номер: 5044506120A4911C
 порт: COM6
-начало: 2026-11-06T09:32:46
+начало: 2026-11-30T01:35:35
    0.000 --> 
-   0.500 --> info
-   0.562 <-- info
-   0.562 <-- name: es-adc
-   0.562 <-- version: 1.0.0
-   0.562 <-- project: 311-adc
-   0.562 <-- repo: https://github.com/THEb0nny/es-student
-   0.562 <-- board: pico
-   0.562 <-- serial: 5044506120A4911C
-   0.562 <-- chip: manufacturer 0x927, part 0x0002, revision 2
-   0.562 <-- pico-sdk: 2.3.1
-   1.547 --> get_temp
-   1.609 <-- get_temp
-   1.609 <-- temp: 25.3 C
-   2.593 --> get_temp
-   2.656 <-- get_temp
-   2.656 <-- temp: 28.1 C
-   3.593 --> get_temp
-   3.640 <-- get_temp
-   3.640 <-- temp: 28.1 C
-   4.625 --> get_voltage
-   4.687 <-- get_voltage
-   4.687 <-- voltage: 1.138 V
-итог: отправлено кадров 6, принято строк 17
+   0.547 --> help
+   0.563 <-- help
+   0.563 <-- help             list of commands
+   0.563 <-- info             device passport
+   0.563 <-- uptime           time since reset
+   0.563 <-- led_enable       turn led on
+   0.563 <-- led_disable      turn led off
+   0.563 <-- led_blink        turn led blink
+   0.563 <-- led_period       set blink period: led_period <period_ms>
+   0.563 <-- button           button state and press count
+   0.563 <-- pi_start         start pi calculation: pi_start [<terms>]
+   0.563 <-- pi               pi calculation result or status
+   0.563 <-- profiling        stopwatch profiling: profiling
+   0.563 <-- profiling_reset  reset profiling stopwatches
+   0.563 <-- get_voltage      voltage on GP26, ADC input 0
+   0.563 <-- get_temp         chip temperature, degrees Celsius
+   0.563 <-- tm_start         start telemetry: tm_start [<period_ms>]
+   0.563 <-- tm_stop          stop telemetry
+   0.563 <-- charge_on        turn charge on
+   0.610 <-- charge_off       turn charge off
+   1.594 --> info
+   1.656 <-- info
+   1.656 <-- name: es-adc
+   1.656 <-- version: 1.0.0
+   1.656 <-- project: 311-adc
+   1.656 <-- repo: https://github.com/THEb0nny/es-student
+   1.656 <-- board: pico
+   1.656 <-- serial: 5044506120A4911C
+   1.656 <-- chip: manufacturer 0x927, part 0x0002, revision 2
+   1.656 <-- pico-sdk: 2.3.1
+   2.641 --> get_temp
+   2.703 <-- get_temp
+   2.703 <-- temp: 27.6 C
+   3.641 --> get_temp
+   3.703 <-- get_temp
+   3.703 <-- temp: 28.5 C
+   4.688 --> get_temp
+   4.750 <-- get_temp
+   4.750 <-- temp: 28.5 C
+   5.719 --> get_voltage
+   5.781 <-- get_voltage
+   5.781 <-- voltage: 0.015 V
+итог: отправлено кадров 7, принято строк 36
