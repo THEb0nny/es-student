@@ -143,10 +143,15 @@ bool platform_button_read(void)
     return !gpio_get(BUTTON_PIN);
 }
 
+float platform_adc_volts(float code)
+{
+    return code * ADC_VREF_V / ADC_LEVELS;
+}
+
 float platform_voltage_read(void)
 {
     adc_select_input(ADC_CHANNEL);
-    return adc_read() * ADC_VREF_V / ADC_LEVELS;
+    return platform_adc_volts((float)adc_read());
 }
 
 float platform_temp_read(void)
