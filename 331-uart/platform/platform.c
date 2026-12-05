@@ -2,6 +2,7 @@
 #include "pico/stdlib.h"
 #include "hardware/adc.h"
 #include "hardware/uart.h"
+#include "hardware/irq.h"
 
 #define ADC_PIN 26
 #define ADC_CHANNEL 0
@@ -15,9 +16,25 @@
 #define UART1_TX_PIN 8
 #define UART1_RX_PIN 9
 #define UART_BAUD 115200
+#define RX_BUFFER_SIZE 128
 
 static const uint LED_PIN = 16;
 static const uint BUTTON_PIN = 15;
+
+static volatile uint8_t rx_buffer[RX_BUFFER_SIZE];
+static volatile uint32_t rx_count;
+
+static void on_uart0_rx(void)
+{
+    while (uart_is_readable(uart0))
+    {
+        uint8_t byte = uart_get_hw(uart0)->dr & 0xff;
+        if (rx_count < RX_BUFFER_SIZE)
+        {
+            rx_buffer[rx_count++] = byte;
+        }
+    }
+}
 
 static uart_inst_t *uart_of(platform_uart_t uart)
 {
@@ -47,6 +64,9 @@ void platform_init(void)
     uart_init(uart1, UART_BAUD);
     gpio_set_function(UART1_TX_PIN, GPIO_FUNC_UART);
     gpio_set_function(UART1_RX_PIN, GPIO_FUNC_UART);
+
+    irq_set_exclusive_handler(UART0_IRQ, on_uart0_rx);
+    irq_set_enabled(UART0_IRQ, true);
 }
 
 void platform_led_set(bool on)
@@ -106,6 +126,11 @@ void platform_uart_clear(platform_uart_t uart)
     }
 
     uart_get_hw(u)->rsr = 0;
+
+    if (uart == PLATFORM_UART0)
+    {
+        rx_count = 0;
+    }
 }
 
 bool platform_uart_put(platform_uart_t uart, uint8_t byte)
@@ -130,6 +155,16 @@ size_t platform_uart_read(platform_uart_t uart, uint8_t *data, size_t size)
 {
     uart_inst_t *u = uart_of(uart);
     size_t n = 0;
+
+    if (uart == PLATFORM_UART0)
+    {
+        uint32_t count = rx_count;
+        while (n < count && n < size)
+        {
+            data[n] = rx_buffer[n];
+            n++;
+        }
+    }
 
     while (uart_is_readable(u) && n < size)
     {
@@ -158,4 +193,9 @@ void platform_uart_parity_set(platform_uart_t uart, platform_parity_t parity)
     };
 
     uart_set_format(uart_of(uart), 8, 1, parities[parity]);
+}
+
+void platform_uart_rx_irq_set(bool on)
+{
+    uart_set_irqs_enabled(uart0, on, false);
 }
