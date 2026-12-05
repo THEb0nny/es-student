@@ -34,6 +34,31 @@ static bool parse_u32(const char *text, uint32_t *value)
     return true;
 }
 
+static bool parse_i32(const char *text, int32_t *value)
+{
+    const char *p = text;
+    if (*p == '-' || *p == '+')
+    {
+        p++;
+    }
+    if (!isdigit((unsigned char)*p))
+    {
+        return false;
+    }
+
+    char *end;
+    errno = 0;
+    long number = strtol(text, &end, 10);
+
+    if (*end != '\0' || errno == ERANGE || number < INT32_MIN || number > INT32_MAX)
+    {
+        return false;
+    }
+
+    *value = (int32_t)number;
+    return true;
+}
+
 static void cmd_info(const command_t *command)
 {
     (void)command;
@@ -321,25 +346,153 @@ static void print_echo(const uint8_t *data, size_t size, uint32_t errors)
     printf("\n");
 }
 
-static void cmd_echo(const command_t *command)
+static bool check_uart_text_arg(const command_t *command, const char *usage, const char **text, size_t *len)
 {
     if (command->argc != 1)
     {
-        printf("error: usage echo <text>\n");
-        return;
+        printf("error: usage %s\n", usage);
+        return false;
     }
 
-    size_t len = strlen(command->argv[0]);
-    if (len > ECHO_MAX_LEN)
+    size_t n = strlen(command->argv[0]);
+    if (n > ECHO_MAX_LEN)
     {
         printf("error: text longer than 32\n");
+        return false;
+    }
+
+    *text = command->argv[0];
+    *len = n;
+    return true;
+}
+
+static void cmd_echo(const command_t *command)
+{
+    const char *text;
+    size_t len;
+    if (!check_uart_text_arg(command, "echo <text>", &text, &len))
+    {
         return;
     }
 
-    if (!uart_task_start(PLATFORM_UART0, PLATFORM_UART0, (const uint8_t *)command->argv[0], len, print_echo))
+    if (!uart_task_start(PLATFORM_UART0, PLATFORM_UART0, (const uint8_t *)text, len, print_echo))
     {
         printf("error: uart is busy\n");
     }
+}
+
+static const char text_line[] = "0123456789ABCDEFGHIJKLMNOPQRSTUV";
+
+static void print_link_back(const uint8_t *data, size_t size, uint32_t errors)
+{
+    printf("1->0: ");
+    print_bytes(data, size);
+    printf(" ");
+    print_errors(errors);
+    printf("\n");
+}
+
+static void print_link_forth(const uint8_t *data, size_t size, uint32_t errors)
+{
+    printf("0->1: ");
+    print_bytes(data, size);
+    printf(" ");
+    print_errors(errors);
+    printf("\n");
+
+    if (!uart_task_start(PLATFORM_UART1, PLATFORM_UART0, data, size, print_link_back))
+    {
+        printf("error: uart is busy\n");
+    }
+}
+
+static void cmd_link(const command_t *command)
+{
+    const char *text;
+    size_t len;
+    if (!check_uart_text_arg(command, "link <text>", &text, &len))
+    {
+        return;
+    }
+
+    if (!uart_task_start(PLATFORM_UART0, PLATFORM_UART1, (const uint8_t *)text, len, print_link_forth))
+    {
+        printf("error: uart is busy\n");
+    }
+}
+
+static void cmd_baud_shift(const command_t *command)
+{
+    int32_t percent;
+    if (command->argc != 1 || !parse_i32(command->argv[0], &percent))
+    {
+        printf("error: usage baud_shift <percent>\n");
+        return;
+    }
+
+    if (percent < -50 || percent > 50)
+    {
+        printf("error: percent must be -50..50\n");
+        return;
+    }
+
+    uint32_t target = (uint32_t)(115200 * (100 + percent) / 100);
+    uint32_t actual = platform_uart_baud_set(PLATFORM_UART1, target);
+    printf("baud_shift: uart1 %u baud\n", (unsigned)actual);
+}
+
+static void print_text(const uint8_t *data, size_t size, uint32_t errors)
+{
+    printf("text: %u chars ", (unsigned)size);
+    print_bytes(data, size);
+    printf(" ");
+    print_errors(errors);
+    printf("\n");
+}
+
+static void cmd_text(const command_t *command)
+{
+    (void)command;
+    if (!uart_task_start(PLATFORM_UART1, PLATFORM_UART0, (const uint8_t *)text_line, sizeof(text_line) - 1, print_text))
+    {
+        printf("error: uart is busy\n");
+    }
+}
+
+static bool parse_parity(const char *text, platform_parity_t *parity)
+{
+    if (strcmp(text, "none") == 0)
+    {
+        *parity = PLATFORM_PARITY_NONE;
+        return true;
+    }
+    if (strcmp(text, "even") == 0)
+    {
+        *parity = PLATFORM_PARITY_EVEN;
+        return true;
+    }
+    if (strcmp(text, "odd") == 0)
+    {
+        *parity = PLATFORM_PARITY_ODD;
+        return true;
+    }
+    return false;
+}
+
+static void cmd_parity(const command_t *command)
+{
+    platform_parity_t p0;
+    platform_parity_t p1;
+
+    if (command->argc != 2 || !parse_parity(command->argv[0], &p0) || !parse_parity(command->argv[1], &p1))
+    {
+        printf("error: usage parity none|even|odd none|even|odd\n");
+        return;
+    }
+
+    platform_uart_parity_set(PLATFORM_UART0, p0);
+    platform_uart_parity_set(PLATFORM_UART1, p1);
+    printf("parity: uart0 %s, uart1 %s\n", command->argv[0], command->argv[1]);
 }
 
 const api_command_t api_commands[] = {
@@ -356,7 +509,11 @@ const api_command_t api_commands[] = {
     { "profiling_reset", "reset profiling stopwatches", cmd_profiling_reset },
     { "edge", "rise and fall of the RC line: edge pp|od", cmd_edge },
     { "loop", "UART0 loopback: loop internal|pins", cmd_loop },
-    { "echo", "text through UART0 and back: echo <text>", cmd_echo }
+    { "echo", "text through UART0 and back: echo <text>", cmd_echo },
+    { "link", "text from UART0 to UART1 and back: link <text>", cmd_link },
+    { "baud_shift", "shift UART1 baud rate: baud_shift <percent>", cmd_baud_shift },
+    { "text", "32 characters from UART1 to UART0", cmd_text },
+    { "parity", "parity of UART0 and UART1: parity <rx> <tx>", cmd_parity }
 };
 
 const uint32_t api_command_count = sizeof(api_commands) / sizeof(api_commands[0]);
